@@ -71,3 +71,13 @@ Collections: User, Team, InstagramAccount, Post (type: post|reel|story|carousel)
 - Keep functions small and single-purpose.
 - Prefer async/await with try/catch over .then chains.
 - No placeholder TODOs left unresolved — implement fully or ask.
+
+## Visual reference
+A static HTML/CSS/JS mockup of the full product lives at `design/prototype.html`
+in this repo. It is the source of truth for spacing, color palette, typography,
+gradients, and component styling. Each screen is marked with
+`<section class="page" data-page="NAME">` — e.g. `data-page="dashboard"`,
+`data-page="studio"`, `data-page="calendar"`. When building any frontend page,
+open the matching section in that file first and recreate its visual design
+faithfully as CSS Modules (same color tokens, radii, spacing, hover states) —
+don't ask the user to paste it, read it directly from the file.
