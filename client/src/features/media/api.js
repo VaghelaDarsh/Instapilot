@@ -1,6 +1,6 @@
 import axios from '../../lib/axios.js'
 
-export const fetchMedia = (folder) => axios.get('/media', { params: folder ? { folder } : {} }).then((res) => res.data)
+export const fetchMedia = (params = {}) => axios.get('/media', { params }).then((res) => res.data)
 
 export const uploadMediaFile = (file, folder) => {
   const formData = new FormData()

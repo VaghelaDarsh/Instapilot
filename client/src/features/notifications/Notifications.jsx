@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import Pagination from '../../components/ui/Pagination.jsx'
+import usePaginatedResource from '../../lib/usePaginatedResource.js'
 import { fetchNotifications, markNotificationRead, markAllNotificationsRead } from './api.js'
 import styles from './Notifications.module.css'
 
@@ -25,21 +26,15 @@ const formatTime = (isoDate) => {
 }
 
 export default function Notifications() {
-  const [notifications, setNotifications] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let cancelled = false
-    fetchNotifications()
-      .then((res) => !cancelled && setNotifications(res.data))
-      .catch((err) => !cancelled && setError(err.response?.data?.error || 'Failed to load notifications'))
-      .finally(() => !cancelled && setLoading(false))
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const {
+    data: notifications,
+    setData: setNotifications,
+    meta,
+    loading,
+    error,
+    setPage,
+    reload,
+  } = usePaginatedResource(fetchNotifications, { sort: '-createdAt' })
 
   const handleMarkRead = async (id) => {
     setNotifications((current) => current.map((n) => (n._id === id ? { ...n, read: true } : n)))
@@ -57,7 +52,7 @@ export default function Notifications() {
       await markAllNotificationsRead()
     } catch (err) {
       setNotifications(previous)
-      setError(err.response?.data?.error || 'Failed to mark all as read')
+      reload()
     }
   }
 
@@ -112,6 +107,8 @@ export default function Notifications() {
           })}
         </div>
       )}
+
+      <Pagination meta={meta} onPageChange={setPage} />
     </div>
   )
 }

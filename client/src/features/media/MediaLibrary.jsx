@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import Modal from '../../components/ui/Modal.jsx'
+import Pagination from '../../components/ui/Pagination.jsx'
+import usePaginatedResource from '../../lib/usePaginatedResource.js'
 import { fetchMedia, uploadMediaFile, deleteMediaAsset } from './api.js'
 import styles from './MediaLibrary.module.css'
 
@@ -9,10 +11,17 @@ const getFileName = (url) => decodeURIComponent(url.split('/').pop() || 'file')
 
 export default function MediaLibrary() {
   const [activeFolder, setActiveFolder] = useState(null) // null = All
-  const [media, setMedia] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
+  const {
+    data: media,
+    setData: setMedia,
+    meta,
+    loading,
+    error,
+    setPage,
+    setSearch,
+    setFilters,
+    reload,
+  } = usePaginatedResource(fetchMedia, { sort: '-createdAt' })
 
   const [isModalOpen, setModalOpen] = useState(false)
   const [file, setFile] = useState(null)
@@ -21,27 +30,10 @@ export default function MediaLibrary() {
   const [formError, setFormError] = useState('')
   const fileInputRef = useRef(null)
 
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setError('')
-
-    fetchMedia(activeFolder)
-      .then((res) => !cancelled && setMedia(res.data))
-      .catch((err) => !cancelled && setError(err.response?.data?.error || 'Failed to load media'))
-      .finally(() => !cancelled && setLoading(false))
-
-    return () => {
-      cancelled = true
-    }
-  }, [activeFolder])
-
-  const visibleMedia = useMemo(() => {
-    if (!media) return []
-    if (!search.trim()) return media
-    const term = search.trim().toLowerCase()
-    return media.filter((asset) => getFileName(asset.url).toLowerCase().includes(term))
-  }, [media, search])
+  const handleFolderSelect = (folder) => {
+    setActiveFolder(folder)
+    setFilters({ folder: folder || undefined })
+  }
 
   const openModal = () => {
     setFile(null)
@@ -82,7 +74,7 @@ export default function MediaLibrary() {
       await deleteMediaAsset(id)
       setMedia((current) => current.filter((asset) => asset._id !== id))
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to delete media asset')
+      reload()
     }
   }
 
@@ -103,7 +95,7 @@ export default function MediaLibrary() {
       <div className={styles.mediaToolbar}>
         <div className={styles.searchBar}>
           🔍
-          <input placeholder="Search media..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder="Search media..." onChange={(e) => setSearch(e.target.value)} />
         </div>
       </div>
 
@@ -111,7 +103,7 @@ export default function MediaLibrary() {
         <button
           type="button"
           className={`${styles.folderTab} ${activeFolder === null ? styles.folderTabActive : ''}`}
-          onClick={() => setActiveFolder(null)}
+          onClick={() => handleFolderSelect(null)}
         >
           All
         </button>
@@ -120,7 +112,7 @@ export default function MediaLibrary() {
             type="button"
             key={folder}
             className={`${styles.folderTab} ${activeFolder === folder ? styles.folderTabActive : ''}`}
-            onClick={() => setActiveFolder(folder)}
+            onClick={() => handleFolderSelect(folder)}
           >
             {folder}
           </button>
@@ -135,11 +127,11 @@ export default function MediaLibrary() {
         </div>
       ) : error ? (
         <p className={styles.errorText}>{error}</p>
-      ) : visibleMedia.length === 0 ? (
+      ) : media.length === 0 ? (
         <p className={styles.empty}>No media here yet. Upload something to get started.</p>
       ) : (
         <div className={styles.mediaGrid}>
-          {visibleMedia.map((asset) => (
+          {media.map((asset) => (
             <div key={asset._id} className={styles.mediaTile}>
               {asset.type === 'image' ? (
                 <img className={styles.mediaImg} src={asset.url} alt={getFileName(asset.url)} />
@@ -157,6 +149,8 @@ export default function MediaLibrary() {
           ))}
         </div>
       )}
+
+      <Pagination meta={meta} onPageChange={setPage} />
 
       <Modal
         isOpen={isModalOpen}

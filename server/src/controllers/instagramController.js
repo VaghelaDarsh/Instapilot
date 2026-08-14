@@ -7,17 +7,31 @@ import {
   fetchIgProfile,
   encryptToken,
 } from '../services/instagramService.js'
-import { signOAuthState, verifyRefreshToken } from '../utils/token.js'
+import { signOAuthState, verifyOAuthState, verifyRefreshToken } from '../utils/token.js'
+import { ok, created, fail } from '../utils/apiResponse.js'
+import { parseListQuery, buildMeta } from '../utils/queryBuilder.js'
 
 const INSTAGRAM_OAUTH_SCOPES = ['instagram_business_basic', 'instagram_business_content_publish']
 const REFRESH_COOKIE_NAME = 'refreshToken'
 
 export const listAccounts = async (req, res) => {
   try {
-    const accounts = await InstagramAccount.find({ ownerTeamId: req.user.teamId })
-    res.json({ success: true, data: accounts })
+    const { page, limit, skip, sort, filter } = parseListQuery(req.query, {
+      allowedSort: ['createdAt', 'handle', 'followers'],
+      allowedFilters: { connected: 'boolean', accountType: 'string' },
+      searchFields: ['handle', 'displayName'],
+    })
+
+    const scopedFilter = { ...filter, ownerTeamId: req.user.teamId }
+
+    const [accounts, total] = await Promise.all([
+      InstagramAccount.find(scopedFilter).sort(sort).skip(skip).limit(limit),
+      InstagramAccount.countDocuments(scopedFilter),
+    ])
+
+    ok(res, accounts, buildMeta(page, limit, total))
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    fail(res, 500, error.message)
   }
 }
 
@@ -119,9 +133,23 @@ export const oauthAuthorize = async (req, res) => {
  */
 export const oauthCallback = async (req, res) => {
   try {
-    const { code, redirectUri } = req.body
+    const { code, state, redirectUri } = req.body
     if (!code) {
       return res.status(400).json({ success: false, error: 'code is required' })
+    }
+    if (!state) {
+      return res.status(400).json({ success: false, error: 'state is required' })
+    }
+
+    // CSRF protection: state must be a token we signed in oauthAuthorize, and bound to this team.
+    let decodedState
+    try {
+      decodedState = verifyOAuthState(state)
+    } catch {
+      return res.status(400).json({ success: false, error: 'Invalid or expired OAuth state' })
+    }
+    if (String(decodedState.teamId) !== String(req.user.teamId)) {
+      return res.status(400).json({ success: false, error: 'OAuth state does not match the requesting team' })
     }
 
     const { accessToken: shortLivedToken } = await exchangeCodeForShortLivedToken({ code, redirectUri })

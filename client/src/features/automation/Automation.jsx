@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Modal from '../../components/ui/Modal.jsx'
+import Pagination from '../../components/ui/Pagination.jsx'
+import usePaginatedResource from '../../lib/usePaginatedResource.js'
 import { fetchInstagramAccounts } from '../instagram/api.js'
 import { fetchAutomations, createAutomation, toggleAutomation } from './api.js'
 import styles from './Automation.module.css'
@@ -41,9 +43,15 @@ const initialForm = {
 }
 
 export default function Automation() {
-  const [automations, setAutomations] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const {
+    data: automations,
+    setData: setAutomations,
+    meta,
+    loading,
+    error,
+    setPage,
+    reload,
+  } = usePaginatedResource(fetchAutomations, { sort: '-createdAt' })
 
   const [accounts, setAccounts] = useState([])
   const [isModalOpen, setModalOpen] = useState(false)
@@ -53,11 +61,6 @@ export default function Automation() {
 
   useEffect(() => {
     let cancelled = false
-
-    fetchAutomations()
-      .then((res) => !cancelled && setAutomations(res.data))
-      .catch((err) => !cancelled && setError(err.response?.data?.error || 'Failed to load automations'))
-      .finally(() => !cancelled && setLoading(false))
 
     fetchInstagramAccounts()
       .then((res) => !cancelled && setAccounts(res.data))
@@ -87,7 +90,7 @@ export default function Automation() {
       setAutomations((current) => current.map((a) => (a._id === id ? res.data : a)))
     } catch (err) {
       setAutomations(previous)
-      setError(err.response?.data?.error || 'Failed to toggle automation')
+      reload()
     }
   }
 
@@ -166,6 +169,8 @@ export default function Automation() {
           )
         })
       )}
+
+      <Pagination meta={meta} onPageChange={setPage} />
 
       <Modal
         isOpen={isModalOpen}

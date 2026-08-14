@@ -1,6 +1,8 @@
 import Post from '../models/Post.js'
 import InstagramAccount from '../models/InstagramAccount.js'
 import { publishPostToInstagram } from '../services/instagramService.js'
+import { ok, created, fail } from '../utils/apiResponse.js'
+import { parseListQuery, buildMeta } from '../utils/queryBuilder.js'
 
 const getTeamAccountIds = async (teamId) => {
   const accounts = await InstagramAccount.find({ ownerTeamId: teamId }).select('_id')
@@ -21,24 +23,24 @@ const findScopedPost = async (postId, teamId) => {
 export const listPosts = async (req, res) => {
   try {
     const accountIds = await getTeamAccountIds(req.user.teamId)
-    const { status, type, from, to, limit } = req.query
+    const { page, limit, skip, sort, filter } = parseListQuery(req.query, {
+      allowedSort: ['scheduledAt', 'createdAt', 'publishedAt'],
+      allowedFilters: { status: 'string', type: 'string' },
+      searchFields: ['caption'],
+      dateField: 'scheduledAt',
+      defaultSort: 'scheduledAt',
+    })
 
-    const filter = { instagramAccountId: { $in: accountIds } }
-    if (status) filter.status = status
-    if (type) filter.type = type
-    if (from || to) {
-      filter.scheduledAt = {}
-      if (from) filter.scheduledAt.$gte = new Date(from)
-      if (to) filter.scheduledAt.$lte = new Date(to)
-    }
+    const scopedFilter = { ...filter, instagramAccountId: { $in: accountIds } }
 
-    let query = Post.find(filter).sort({ scheduledAt: 1, createdAt: -1 })
-    if (limit) query = query.limit(Number(limit))
+    const [posts, total] = await Promise.all([
+      Post.find(scopedFilter).sort(sort).skip(skip).limit(limit),
+      Post.countDocuments(scopedFilter),
+    ])
 
-    const posts = await query
-    res.json({ success: true, data: posts })
+    ok(res, posts, buildMeta(page, limit, total))
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    fail(res, 500, error.message)
   }
 }
 

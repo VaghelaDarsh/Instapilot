@@ -1,15 +1,24 @@
 import Notification from '../models/Notification.js'
+import { ok, fail } from '../utils/apiResponse.js'
+import { parseListQuery, buildMeta } from '../utils/queryBuilder.js'
 
 export const listNotifications = async (req, res) => {
   try {
-    const { limit } = req.query
-    let query = Notification.find({ userId: req.user._id }).sort({ createdAt: -1 })
-    if (limit) query = query.limit(Number(limit))
+    const { page, limit, skip, sort, filter } = parseListQuery(req.query, {
+      allowedSort: ['createdAt'],
+      allowedFilters: { read: 'boolean', type: 'string' },
+    })
 
-    const notifications = await query
-    res.json({ success: true, data: notifications })
+    const scopedFilter = { ...filter, userId: req.user._id }
+
+    const [notifications, total] = await Promise.all([
+      Notification.find(scopedFilter).sort(sort).skip(skip).limit(limit),
+      Notification.countDocuments(scopedFilter),
+    ])
+
+    ok(res, notifications, buildMeta(page, limit, total))
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    fail(res, 500, error.message)
   }
 }
 

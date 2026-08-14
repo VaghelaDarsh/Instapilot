@@ -1,6 +1,6 @@
 import axios from '../../lib/axios.js'
 
-export const fetchInstagramAccounts = () => axios.get('/instagram-accounts').then((res) => res.data)
+export const fetchInstagramAccounts = (params = {}) => axios.get('/instagram-accounts', { params }).then((res) => res.data)
 
 export const createInstagramAccount = (payload) => axios.post('/instagram-accounts', payload).then((res) => res.data)
 
@@ -14,5 +14,5 @@ export const getInstagramConnectUrl = () => {
   return `${base}/instagram-accounts/oauth/authorize`
 }
 
-export const completeInstagramOAuth = (code) =>
-  axios.post('/instagram-accounts/oauth/callback', { code }).then((res) => res.data)
+export const completeInstagramOAuth = (code, state) =>
+  axios.post('/instagram-accounts/oauth/callback', { code, state }).then((res) => res.data)

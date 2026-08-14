@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Modal from '../../components/ui/Modal.jsx'
+import Pagination from '../../components/ui/Pagination.jsx'
+import usePaginatedResource from '../../lib/usePaginatedResource.js'
 import { fetchTeamMembers, inviteTeamMember, removeTeamMember } from './api.js'
 import styles from './Team.module.css'
 
@@ -8,26 +10,12 @@ const ROLE_PILL = { owner: 'pillViolet', admin: 'pillCyan', editor: 'pillGreen',
 const initialForm = { fullName: '', email: '', role: 'editor' }
 
 export default function Team() {
-  const [members, setMembers] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { data: members, meta, loading, error, setPage, reload } = usePaginatedResource(fetchTeamMembers)
 
   const [isModalOpen, setModalOpen] = useState(false)
   const [form, setForm] = useState(initialForm)
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-
-  const load = () => {
-    setLoading(true)
-    fetchTeamMembers()
-      .then((res) => setMembers(res.data))
-      .catch((err) => setError(err.response?.data?.error || 'Failed to load team members'))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
 
   const openModal = () => {
     setForm(initialForm)
@@ -51,7 +39,7 @@ export default function Team() {
     try {
       await inviteTeamMember({ fullName: form.fullName.trim(), email: form.email.trim(), role: form.role })
       setModalOpen(false)
-      load()
+      reload()
     } catch (err) {
       setFormError(err.response?.data?.error || 'Failed to invite member')
     } finally {
@@ -63,9 +51,9 @@ export default function Team() {
     if (!window.confirm('Remove this member from the team?')) return
     try {
       await removeTeamMember(userId)
-      setMembers((current) => current.filter((m) => m.userId._id !== userId))
+      reload()
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to remove member')
+      reload()
     }
   }
 
@@ -125,6 +113,8 @@ export default function Team() {
           })}
         </div>
       )}
+
+      <Pagination meta={meta} onPageChange={setPage} />
 
       <Modal
         isOpen={isModalOpen}

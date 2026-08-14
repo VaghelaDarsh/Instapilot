@@ -1,6 +1,6 @@
 import axios from '../../lib/axios.js'
 
-export const fetchAutomations = () => axios.get('/automations').then((res) => res.data)
+export const fetchAutomations = (params = {}) => axios.get('/automations', { params }).then((res) => res.data)
 
 export const createAutomation = (payload) => axios.post('/automations', payload).then((res) => res.data)
 

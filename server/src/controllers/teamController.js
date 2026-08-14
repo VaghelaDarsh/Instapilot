@@ -3,6 +3,8 @@ import bcrypt from 'bcrypt'
 import Team from '../models/Team.js'
 import User from '../models/User.js'
 import Notification from '../models/Notification.js'
+import { ok, created, fail } from '../utils/apiResponse.js'
+import { paginateArray } from '../utils/queryBuilder.js'
 
 const SALT_ROUNDS = 12
 
@@ -10,12 +12,27 @@ export const listMembers = async (req, res) => {
   try {
     const team = await Team.findById(req.user.teamId).populate('members.userId', 'fullName email role twoFactorEnabled')
     if (!team) {
-      return res.status(404).json({ success: false, error: 'Team not found' })
+      return fail(res, 404, 'Team not found')
     }
 
-    res.json({ success: true, data: team.members })
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 200)
+    const { role, search } = req.query
+
+    let members = team.members
+    if (role) members = members.filter((member) => member.role === role)
+    if (search) {
+      const term = search.toLowerCase()
+      members = members.filter((member) => {
+        const user = member.userId
+        return user?.fullName?.toLowerCase().includes(term) || user?.email?.toLowerCase().includes(term)
+      })
+    }
+
+    const { data, meta } = paginateArray(members, { page, limit })
+    ok(res, data, meta)
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    fail(res, 500, error.message)
   }
 }
 

@@ -1,5 +1,7 @@
 import Automation from '../models/Automation.js'
 import InstagramAccount from '../models/InstagramAccount.js'
+import { ok, fail } from '../utils/apiResponse.js'
+import { parseListQuery, buildMeta } from '../utils/queryBuilder.js'
 
 const getTeamAccountIds = async (teamId) => {
   const accounts = await InstagramAccount.find({ ownerTeamId: teamId }).select('_id')
@@ -20,10 +22,22 @@ const findScopedAutomation = async (automationId, teamId) => {
 export const listAutomations = async (req, res) => {
   try {
     const accountIds = await getTeamAccountIds(req.user.teamId)
-    const automations = await Automation.find({ instagramAccountId: { $in: accountIds } }).sort({ createdAt: -1 })
-    res.json({ success: true, data: automations })
+    const { page, limit, skip, sort, filter } = parseListQuery(req.query, {
+      allowedSort: ['createdAt', 'name'],
+      allowedFilters: { enabled: 'boolean', contentType: 'string' },
+      searchFields: ['name', 'prompt'],
+    })
+
+    const scopedFilter = { ...filter, instagramAccountId: { $in: accountIds } }
+
+    const [automations, total] = await Promise.all([
+      Automation.find(scopedFilter).sort(sort).skip(skip).limit(limit),
+      Automation.countDocuments(scopedFilter),
+    ])
+
+    ok(res, automations, buildMeta(page, limit, total))
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    fail(res, 500, error.message)
   }
 }
 

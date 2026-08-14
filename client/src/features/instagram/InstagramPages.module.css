@@ -319,6 +319,29 @@
   color: var(--text-dim);
 }
 
+/* ---------- search ---------- */
+.searchBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 340px;
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+}
+
+.searchBar input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 13.5px;
+  width: 100%;
+}
+
 /* ---------- toasts ---------- */
 .toastWrap {
   position: fixed;

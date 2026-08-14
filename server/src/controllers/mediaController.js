@@ -1,16 +1,26 @@
 import MediaAsset from '../models/MediaAsset.js'
 import { saveFile, deleteFile } from '../services/storageService.js'
+import { ok, created, fail } from '../utils/apiResponse.js'
+import { parseListQuery, buildMeta } from '../utils/queryBuilder.js'
 
 export const listMedia = async (req, res) => {
   try {
-    const { folder } = req.query
-    const filter = { createdBy: req.user._id }
-    if (folder) filter.folder = folder
+    const { page, limit, skip, sort, filter } = parseListQuery(req.query, {
+      allowedSort: ['createdAt', 'sizeBytes'],
+      allowedFilters: { folder: 'string', type: 'string' },
+      searchFields: ['url'],
+    })
 
-    const assets = await MediaAsset.find(filter).sort({ createdAt: -1 })
-    res.json({ success: true, data: assets })
+    const scopedFilter = { ...filter, createdBy: req.user._id }
+
+    const [assets, total] = await Promise.all([
+      MediaAsset.find(scopedFilter).sort(sort).skip(skip).limit(limit),
+      MediaAsset.countDocuments(scopedFilter),
+    ])
+
+    ok(res, assets, buildMeta(page, limit, total))
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message })
+    fail(res, 500, error.message)
   }
 }
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Modal from '../../components/ui/Modal.jsx'
+import Pagination from '../../components/ui/Pagination.jsx'
+import usePaginatedResource from '../../lib/usePaginatedResource.js'
 import {
   fetchInstagramAccounts,
   createInstagramAccount,
@@ -14,8 +16,16 @@ const initialForm = { handle: '', displayName: '', accountType: 'business' }
 let nextToastId = 0
 
 export default function InstagramPages() {
-  const [accounts, setAccounts] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const {
+    data: accounts,
+    setData: setAccounts,
+    meta,
+    loading,
+    error: loadError,
+    setPage,
+    setSearch,
+    reload,
+  } = usePaginatedResource(fetchInstagramAccounts, { sort: '-createdAt' })
   const [error, setError] = useState('')
   const [toasts, setToasts] = useState([])
   const [connectingOAuth, setConnectingOAuth] = useState(false)
@@ -31,23 +41,11 @@ export default function InstagramPages() {
     setTimeout(() => setToasts((current) => current.filter((t) => t.id !== id)), 3200)
   }
 
-  useEffect(() => {
-    let cancelled = false
-
-    fetchInstagramAccounts()
-      .then((res) => !cancelled && setAccounts(res.data))
-      .catch((err) => !cancelled && setError(err.response?.data?.error || 'Failed to load Instagram accounts'))
-      .finally(() => !cancelled && setLoading(false))
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  // Picks up the redirect back from Instagram's OAuth screen (?code=... or ?error=...).
+  // Picks up the redirect back from Instagram's OAuth screen (?code=...&state=... or ?error=...).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const code = params.get('code')
+    const state = params.get('state')
     const oauthError = params.get('error')
     if (!code && !oauthError) return
 
@@ -59,7 +57,7 @@ export default function InstagramPages() {
     }
 
     setConnectingOAuth(true)
-    completeInstagramOAuth(code)
+    completeInstagramOAuth(code, state)
       .then((res) => {
         setAccounts((current) => [res.data, ...(current || []).filter((a) => a._id !== res.data._id)])
         showToast(`Instagram account @${res.data.handle} connected successfully`)
@@ -155,14 +153,19 @@ export default function InstagramPages() {
         </div>
       </div>
 
+      <div className={styles.searchBar}>
+        🔍
+        <input placeholder="Search connected accounts..." onChange={(e) => setSearch(e.target.value)} />
+      </div>
+
       {loading ? (
         <div className={styles.igGrid}>
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className={styles.skeleton} />
           ))}
         </div>
-      ) : error ? (
-        <p className={styles.errorText}>{error}</p>
+      ) : error || loadError ? (
+        <p className={styles.errorText}>{error || loadError}</p>
       ) : (
         <div className={styles.igGrid}>
           {accounts.map((account) => (
@@ -183,6 +186,8 @@ export default function InstagramPages() {
           {accounts.length === 0 && <p className={styles.empty}>No Instagram accounts connected yet.</p>}
         </div>
       )}
+
+      <Pagination meta={meta} onPageChange={setPage} />
 
       <Modal
         isOpen={isModalOpen}
